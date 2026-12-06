@@ -4,6 +4,8 @@ A chatbot that answers questions about internal company documents: engineering s
 
 Built with Python, Streamlit, ChromaDB, scikit-learn and the Groq API (`openai/gpt-oss-120b`).
 
+Live demo: https://rag-chatbot-deployement-3sxo.onrender.com/ (hosted on Render's free tier, so the first load after a pause can take a minute)
+
 ## How it works
 
 1. Each `.txt` file in `_data/` is split into paragraphs. Every paragraph keeps the document title and the section it sits in. This matters because the same kind of rule can appear in two documents (both the security policy and the product knowledge base state a 12 character password minimum), and the section name tells them apart.
@@ -49,40 +51,27 @@ You need Python 3.11 or newer and a free API key from [console.groq.com](https:/
 ```bash
 git clone https://github.com/Gandhamvinaykumar/NovaTech_Rag_chatbot.git
 cd NovaTech_Rag_chatbot
-```
-
-### Windows (PowerShell)
-
-```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-Copy-Item .env.example .env
-.\.venv\Scripts\python.exe -m streamlit run streamlit_app.py
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env               # Windows: copy .env.example .env
 ```
 
-Add your Groq API key to `.env`.
-
-### macOS / Linux
+Put your key in `.env`, then:
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-cp .env.example .env
-python -m streamlit run streamlit_app.py
+streamlit run streamlit_app.py
 ```
-
-Add your Groq API key to `.env`.
 
 The app opens at http://localhost:8501. It starts with the TF-IDF retriever. Selecting the embedding retriever the first time downloads a small embedding model.
 
 Tests: `pip install pytest` then `pytest`.
 
-## Docker and Render
+## Docker
 
 ```bash
 docker build -t novatech-rag .
 docker run -p 8501:8501 -e GROQ_API_KEY=your_key novatech-rag
 ```
 
-On Render, create a Web Service from this repository, choose the Docker runtime, and add `GROQ_API_KEY` as an environment variable. The Dockerfile uses the `PORT` variable Render provides. The app starts with TF-IDF, which needs little memory. The embedding retriever needs more RAM than Render's free instance has to spare, so use it locally or on a larger instance. Free instances go to sleep when idle, so the first request after a pause is slow.
+The live demo runs this image on Render's free tier with TF-IDF as the default retriever. The embedding retriever needs more memory than a free instance has to spare, so use it locally.

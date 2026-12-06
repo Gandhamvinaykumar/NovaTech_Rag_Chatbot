@@ -1,13 +1,11 @@
-"""Retrieval evaluation for the NovaTech RAG chatbot (no API key needed).
+"""Retrieval evaluation. No API key needed.
 
 Each question in eval/questions.json is labelled with the file and section that
-contain its answer. For each retriever we measure how often that chunk is
-retrieved, so retrieval changes (chunking, embeddings, k) can be compared with
-numbers instead of impressions.
+hold the answer. For each retriever we check whether that chunk comes back.
 
-    python evaluate.py                       # compare all retrievers, k=3
-    python evaluate.py --retriever tfidf     # one retriever
-    python evaluate.py -k 5 --show-misses    # list failed questions
+    python evaluate.py                      compare both retrievers, k=3
+    python evaluate.py --retriever tfidf    one retriever
+    python evaluate.py -k 5 --show-misses   list the questions that failed
 """
 from __future__ import annotations
 
@@ -22,7 +20,7 @@ RETRIEVERS = ["tfidf", "embeddings"]
 
 
 def evaluate(retriever, questions: list[dict], k: int = 3) -> dict:
-    """Return Hit@1, Hit@k (file), Section Hit@k (file + section) and MRR (file)."""
+    """Hit@1, Hit@k (file), section hit@k (file and section) and MRR (file)."""
     hit1 = hitk = section_hitk = 0
     reciprocal_ranks = []
     misses = []
@@ -87,7 +85,7 @@ def main() -> None:
     print(f"{'retriever':<12}{'Hit@1':>8}{f'Hit@{k}':>8}{f'Sec@{k}':>8}{'MRR':>8}")
     for kind, r in results.items():
         print(f"{kind:<12}{r['hit@1']:>8.2f}{r[f'hit@{k}']:>8.2f}{r[f'section_hit@{k}']:>8.2f}{r['mrr']:>8.2f}")
-    print("\nHit = right file retrieved; Sec = right file AND section retrieved; MRR = mean reciprocal rank (file).")
+    print("\nHit: right file retrieved. Sec: right file and section retrieved. MRR: mean reciprocal rank of the file.")
 
     if args.show_misses:
         for kind, r in results.items():

@@ -1,64 +1,57 @@
 # NovaTech RAG Chatbot
 
-A Retrieval-Augmented Generation (RAG) chatbot that answers employee and support questions from company documents. It retrieves the most relevant passages, asks an LLM to answer **only from that context**, and shows exactly which documents and sections the answer came from.
+A chatbot that answers questions about internal company documents: engineering standards, an onboarding guide, a security policy and a product knowledge base. It finds the most relevant passages, has an LLM answer using only those passages, and shows which files and sections the answer came from.
 
-The project also includes an **evaluation harness** that measures retrieval quality and compares semantic (embedding) search against a TF-IDF keyword baseline, so design changes can be judged with numbers.
+Built with Python, Streamlit, ChromaDB, scikit-learn and the Groq API (`openai/gpt-oss-120b`).
 
-**Stack:** Python · Streamlit · ChromaDB (sentence embeddings) · scikit-learn (TF-IDF) · Groq API (`openai/gpt-oss-120b` via the OpenAI-compatible client) · Docker · GitHub Actions
+## How it works
 
-<!-- Add a screenshot or GIF here once the app is running: ![demo](docs/demo.gif) -->
+1. Each `.txt` file in `_data/` is split into paragraphs. Every paragraph keeps the document title and the section it sits in. This matters because the same kind of rule can appear in two documents (both the security policy and the product knowledge base state a 12 character password minimum), and the section name tells them apart.
+2. The chunks are indexed in memory, either as TF-IDF vectors (the default, light enough for a small server) or as sentence embeddings in ChromaDB. The sidebar switches between the two so their results can be compared on the same question.
+3. A question retrieves the top k chunks by cosine similarity (k is adjustable, default 3).
+4. The chunks go to the LLM with an instruction to answer only from them and to say so when the answer isn't there.
+5. The app shows the answer, the source files, and the retrieved chunks with their similarity scores.
 
-## Features
+## Evaluation
 
-- **Grounded answers**: the model is instructed to use only the retrieved context, and to say it doesn't know otherwise.
-- **Transparent sources**: every answer lists its source files, with an expandable view of the retrieved chunks, their sections, and similarity scores.
-- **Section-aware chunking**: documents are split by paragraph and each chunk is tagged with its document title and section, which improves retrieval.
-- **Two retrievers, switchable in the UI**: semantic search (ChromaDB embeddings) and a TF-IDF baseline.
-- **Adjustable top-k**, example questions, and chat history.
-- **Retrieval evaluation** (`evaluate.py`): Hit@1, Hit@k, section-level Hit@k, and MRR over a labelled question set.
-- **Offline tests and CI** for chunking, retrieval, and the evaluation set.
+`evaluate.py` runs 26 questions from `eval/questions.json`. Each one is labelled with the file and section that contain the answer, and the script checks whether a retriever finds them. It does not call the LLM, so it runs without an API key.
 
-## Architecture
+- Hit@1 / Hit@k: the right file is the top result / among the top k
+- Sec@k: the right file and section are among the top k
+- MRR: mean reciprocal rank of the right file
 
-```mermaid
-flowchart LR
-    A[Question] --> B[Retriever<br/>embeddings or TF-IDF]
-    D[(_data/*.txt<br/>section-tagged chunks)] --> B
-    B -->|top-k chunks| C[Prompt: context + question]
-    C --> E[Groq LLM]
-    E --> F[Answer + sources + retrieved chunks]
+```bash
+python evaluate.py                      # both retrievers, k=3
+python evaluate.py --retriever tfidf
+python evaluate.py -k 5 --show-misses   # list failed questions
 ```
 
-1. At startup each `.txt` file in `_data/` is split into paragraph chunks (short fragments and divider lines are dropped). Each chunk keeps its file, document title, and section.
-2. Chunks are indexed in memory: embedded by ChromaDB, or vectorised with TF-IDF. The index is rebuilt on every start.
-3. For each question the top-k chunks are retrieved by cosine similarity.
-4. The chunks are sent to the LLM with an instruction to answer only from them.
-5. The UI shows the answer, its sources, and the chunks used.
+With TF-IDF and k=3, the right file is retrieved for all 26 questions (Hit@3 1.00), the right section for 25 (Sec@3 0.96), and the right file is the first result for 24 (Hit@1 0.92).
 
-## Project structure
+The document set is small, so scores are high for both approaches and the gap between them is narrow. A larger collection would separate them better. Retrieval is also the only thing measured; answer quality is not scored.
+
+## Project layout
 
 ```
-├── streamlit_app.py      # Chat UI
-├── rag.py                # Chunking, retrievers, prompt, generation (no UI code)
-├── evaluate.py           # Retrieval evaluation (Hit@k, MRR), no API key needed
-├── eval/questions.json   # 26 labelled questions (expected file + section)
-├── tests/test_rag.py     # Offline unit tests
-├── _data/                # Sample company documents (fictional company)
-├── Dockerfile
-├── requirements.txt / requirements-dev.txt
-└── .github/workflows/ci.yml
+streamlit_app.py     chat interface
+rag.py               chunking, retrievers, prompt, LLM call
+evaluate.py          retrieval evaluation
+eval/questions.json  labelled questions
+tests/test_rag.py    unit tests
+_data/               the documents
+Dockerfile
 ```
 
 ## Run locally
 
-Requires Python 3.11+ and a free [Groq API key](https://console.groq.com).
+You need Python 3.11 or newer and a free API key from [console.groq.com](https://console.groq.com).
 
 ```bash
 git clone https://github.com/Gandhamvinaykumar/NovaTech_Rag_chatbot.git
 cd NovaTech_Rag_chatbot
 ```
 
-#### Windows (PowerShell)
+### Windows (PowerShell)
 
 ```powershell
 python -m venv .venv
@@ -69,7 +62,7 @@ Copy-Item .env.example .env
 
 Add your Groq API key to `.env`.
 
-#### macOS / Linux
+### macOS / Linux
 
 ```bash
 python3 -m venv .venv
@@ -81,59 +74,15 @@ python -m streamlit run streamlit_app.py
 
 Add your Groq API key to `.env`.
 
-Open http://localhost:8501. The first start with the embedding retriever downloads a small sentence-embedding model; the TF-IDF retriever needs no download.
+The app opens at http://localhost:8501. It starts with the TF-IDF retriever. Selecting the embedding retriever the first time downloads a small embedding model.
 
-## Run with Docker
+Tests: `pip install pytest` then `pytest`.
+
+## Docker and Render
 
 ```bash
 docker build -t novatech-rag .
 docker run -p 8501:8501 -e GROQ_API_KEY=your_key novatech-rag
 ```
 
-The container honours the `PORT` environment variable, so it also runs on hosts like Render. Set `GROQ_API_KEY` in the host's environment settings. Never commit keys.
-
-## Evaluate retrieval
-
-`evaluate.py` checks, for 26 labelled questions, whether the chunk containing the answer is retrieved. It does not call the LLM, so it needs no API key.
-
-```bash
-pip install -r requirements-dev.txt
-python evaluate.py                      # compare TF-IDF and embeddings (k=3)
-python evaluate.py --retriever tfidf    # one retriever
-python evaluate.py -k 5 --show-misses   # see which questions failed
-pytest                                  # unit tests
-```
-
-| Metric | Meaning |
-|---|---|
-| Hit@1 / Hit@k | Right **file** is the top result / among the top k |
-| Sec@k | Right file **and section** among the top k |
-| MRR | Mean reciprocal rank of the right file |
-
-Baseline (TF-IDF, k=3, 26 questions): Hit@1 0.92, Hit@3 1.00, Sec@3 0.96, MRR 0.96.
-
-Run `python evaluate.py` to compare against the embedding retriever on your machine.
-
-## Limitations and next steps
-
-- The sample corpus is small (4 documents), so retrieval scores are high and differences between retrievers are small. A larger, messier corpus would be a harder test.
-- Chunking is paragraph-based with no overlap and retrieval is a fixed top-k with no reranking.
-- The evaluation measures retrieval only. Next: measure answer faithfulness and correct "I don't know" behaviour on unanswerable questions.
-- No conversation memory: each question is answered independently.
-- The index is rebuilt on every start (fine here, not for large corpora).
-
-## Troubleshooting
-
-| Problem | Fix |
-|---|---|
-| "GROQ_API_KEY is not set" | Create `.env` from `.env.example` and add your key |
-| "Could not build the search index" | The embedding model couldn't download; check your connection or switch to TF-IDF in the sidebar |
-| "The language model request failed" | Check your API key, network, and Groq rate limits |
-
-## Author
-
-Built by [Gandhamvinaykumar](https://github.com/Gandhamvinaykumar) as part of an AI/ML portfolio.
-
-## License
-
-MIT, see [LICENSE](LICENSE).
+On Render, create a Web Service from this repository, choose the Docker runtime, and add `GROQ_API_KEY` as an environment variable. The Dockerfile uses the `PORT` variable Render provides. The app starts with TF-IDF, which needs little memory. The embedding retriever needs more RAM than Render's free instance has to spare, so use it locally or on a larger instance. Free instances go to sleep when idle, so the first request after a pause is slow.

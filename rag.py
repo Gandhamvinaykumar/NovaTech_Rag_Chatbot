@@ -1,7 +1,4 @@
-"""Core RAG logic: chunking, retrieval, and answer generation.
-
-Kept free of any Streamlit code so it can be tested and evaluated on its own.
-"""
+"""Chunking, retrieval and answer generation for the chatbot (no UI code)."""
 from __future__ import annotations
 
 import os
@@ -14,7 +11,7 @@ DATA_FOLDER = Path(__file__).parent / "_data"
 DEFAULT_MODEL = "openai/gpt-oss-120b"
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 
-MIN_CHUNK_CHARS = 50          # skip fragments too short to be meaningful
+MIN_CHUNK_CHARS = 50  # shorter fragments (headers, single lines) are skipped
 _SECTION_RE = re.compile(r"^SECTION\s+\d+\s*:\s*.+$", re.IGNORECASE | re.MULTILINE)
 
 SYSTEM_PROMPT = (
@@ -26,35 +23,31 @@ SYSTEM_PROMPT = (
 )
 
 
-# ──────────────────────────────────────
-# DATA MODEL
-# ──────────────────────────────────────
+# Data model
 
 @dataclass(frozen=True)
 class Chunk:
     source: str      # file name, e.g. "security_policy.txt"
     doc_title: str   # first line of the file
     section: str     # e.g. "SECTION 2: DATA CLASSIFICATION AND HANDLING"
-    text: str        # the paragraph itself
+    text: str        # the paragraph
 
     @property
     def index_text(self) -> str:
-        """Text used for retrieval: the paragraph plus its document/section context."""
+        """Paragraph plus document and section name, used for retrieval."""
         return f"{self.doc_title} - {self.section}\n{self.text}"
 
 
 @dataclass(frozen=True)
 class Hit:
     chunk: Chunk
-    score: float     # similarity in [0, 1]; higher is better
+    score: float     # similarity, higher is better
 
 
-# ──────────────────────────────────────
-# CHUNKING
-# ──────────────────────────────────────
+# Chunking
 
 def chunk_text(text: str, source: str) -> list[Chunk]:
-    """Split one document into paragraph chunks, tagging each with its section."""
+    """Split one document into paragraph chunks, each tagged with its section."""
     text = text.replace("\r\n", "\n").strip()
     doc_title = text.split("\n", 1)[0].strip()
     section = "Introduction"
@@ -63,7 +56,7 @@ def chunk_text(text: str, source: str) -> list[Chunk]:
     for para in text.split("\n\n"):
         para = para.strip()
 
-        # "=====\nSECTION 1: TITLE\n=====" blocks only set the current section
+        # a "====/SECTION n: TITLE/====" block only sets the current section
         if para.startswith("===="):
             match = _SECTION_RE.search(para)
             if match:
@@ -72,7 +65,7 @@ def chunk_text(text: str, source: str) -> list[Chunk]:
 
         if len(para) < MIN_CHUNK_CHARS:
             continue
-        # the title line + version line at the top of a file
+        # title and version lines at the top of the file
         if para.startswith(doc_title):
             continue
 
@@ -92,9 +85,7 @@ def load_chunks(data_folder: Path | str = DATA_FOLDER) -> list[Chunk]:
     return chunks
 
 
-# ──────────────────────────────────────
-# RETRIEVERS
-# ──────────────────────────────────────
+# Retrievers
 
 class Retriever(Protocol):
     name: str
@@ -103,7 +94,7 @@ class Retriever(Protocol):
 
 
 class TfidfRetriever:
-    """Lexical baseline: TF-IDF vectors + cosine similarity (scikit-learn)."""
+    """Keyword baseline: TF-IDF vectors with cosine similarity."""
 
     name = "tfidf"
 
@@ -123,7 +114,7 @@ class TfidfRetriever:
 
 
 class EmbeddingRetriever:
-    """Semantic retrieval: ChromaDB with its default sentence-embedding model."""
+    """Semantic search with ChromaDB and its default sentence-embedding model."""
 
     name = "embeddings"
 
@@ -132,7 +123,7 @@ class EmbeddingRetriever:
 
         self.chunks = chunks
         client = chromadb.EphemeralClient()
-        try:  # clean slate if the app was reloaded
+        try:  # start clean if the app was reloaded
             client.delete_collection("docs")
         except Exception:
             pass
@@ -164,12 +155,9 @@ def build_retriever(kind: str, chunks: list[Chunk]) -> Retriever:
     raise ValueError(f"Unknown retriever: {kind!r} (use 'embeddings' or 'tfidf')")
 
 
-# ──────────────────────────────────────
-# GENERATION
-# ──────────────────────────────────────
+# Generation
 
 def get_api_key() -> str | None:
-    # Prefer GROQ_API_KEY; fall back to the old lowercase name
     return os.getenv("GROQ_API_KEY") or os.getenv("groq_api_key")
 
 

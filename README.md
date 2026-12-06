@@ -56,12 +56,30 @@ Requires Python 3.11+ and a free [Groq API key](https://console.groq.com).
 ```bash
 git clone https://github.com/Gandhamvinaykumar/NovaTech_Rag_chatbot.git
 cd NovaTech_Rag_chatbot
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-cp .env.example .env             # Windows: copy .env.example .env  (then add your key)
-streamlit run streamlit_app.py
 ```
+
+#### Windows (PowerShell)
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+Copy-Item .env.example .env
+.\.venv\Scripts\python.exe -m streamlit run streamlit_app.py
+```
+
+Add your Groq API key to `.env`.
+
+#### macOS / Linux
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+cp .env.example .env
+python -m streamlit run streamlit_app.py
+```
+
+Add your Groq API key to `.env`.
 
 Open http://localhost:8501. The first start with the embedding retriever downloads a small sentence-embedding model; the TF-IDF retriever needs no download.
 

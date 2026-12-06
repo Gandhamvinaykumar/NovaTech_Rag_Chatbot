@@ -1,6 +1,6 @@
 # NovaTech RAG Chatbot
 
-A chatbot that answers questions about internal company documents: engineering standards, an onboarding guide, a security policy and a product knowledge base. It finds the most relevant passages, has an LLM answer using only those passages, and shows which files and sections the answer came from.
+A chatbot that answers questions about internal company documents such as engineering standards, an onboarding guide, a security policy and a product knowledge base. It finds the most relevant passages, has an LLM answer using only those passages, and shows which files and sections the answer came from.
 
 Built with Python, Streamlit, ChromaDB, scikit-learn and the Groq API (`openai/gpt-oss-120b`).
 
@@ -28,9 +28,16 @@ python evaluate.py --retriever tfidf
 python evaluate.py -k 5 --show-misses   # list failed questions
 ```
 
-With TF-IDF and k=3, the right file is retrieved for all 26 questions (Hit@3 1.00), the right section for 25 (Sec@3 0.96), and the right file is the first result for 24 (Hit@1 0.92).
+Results on the current 115 chunks, k=3:
 
-The document set is small, so scores are high for both approaches and the gap between them is narrow. A larger collection would separate them better. Retrieval is also the only thing measured; answer quality is not scored.
+| Retriever | Hit@1 | Hit@3 | Sec@3 | MRR |
+|---|---|---|---|---|
+| TF-IDF | 0.85 | 0.96 | 0.92 | 0.90 |
+| Embeddings | 0.96 | 0.96 | 0.92 | 0.96 |
+
+Both retrievers find the right file in the top three for 25 of 26 questions and the right section for 24, so recall is the same. The difference is ranking: embeddings put the right file first for 25 questions and TF-IDF for 22. That is why the deployed app can use TF-IDF by default and still return sensible sources, while the embedding retriever is the better choice when the top result matters most.
+
+The evaluation set is small, so a single question moves a score by about 4 points. Retrieval is also the only thing measured; answer quality is not scored.
 
 ## Project layout
 

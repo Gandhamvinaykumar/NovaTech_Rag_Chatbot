@@ -4,6 +4,8 @@ A chatbot that answers questions about internal company documents such as engine
 
 Built with Python, Streamlit, ChromaDB, scikit-learn and the Groq API (`openai/gpt-oss-120b`).
 
+[![CI](https://github.com/Gandhamvinaykumar/NovaTech_Rag_chatbot/actions/workflows/ci.yml/badge.svg)](https://github.com/Gandhamvinaykumar/NovaTech_Rag_chatbot/actions)
+
 Live demo: https://rag-chatbot-deployement-3sxo.onrender.com/ (hosted on Render's free tier, so the first load after a pause can take a minute)
 
 ## How it works
@@ -39,6 +41,20 @@ Both retrievers find the right file in the top three for 25 of 26 questions and 
 
 The evaluation set is small, so a single question moves a score by about 4 points. Retrieval is also the only thing measured; answer quality is not scored.
 
+## Experiment tracking
+
+`python evaluate.py --mlflow` logs each run (retriever, k, number of chunks, metrics and the questions that missed) to a local MLflow store, so different settings can be compared side by side.
+
+```bash
+pip install mlflow "starlette<1.4"      # the pin avoids a version clash with Streamlit
+python evaluate.py --mlflow -k 1
+python evaluate.py --mlflow -k 3
+python evaluate.py --mlflow -k 5
+mlflow ui --backend-store-uri sqlite:///mlflow.db
+```
+
+Open http://localhost:5000 to compare the runs. GitHub Actions runs the tests and the TF-IDF evaluation on every push.
+
 ## Project layout
 
 ```
@@ -47,6 +63,7 @@ rag.py               chunking, retrievers, prompt, LLM call
 evaluate.py          retrieval evaluation
 eval/questions.json  labelled questions
 tests/test_rag.py    unit tests
+.github/workflows/   CI: tests and evaluation on every push
 _data/               the documents
 Dockerfile
 ```

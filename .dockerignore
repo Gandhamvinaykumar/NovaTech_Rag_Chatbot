@@ -7,3 +7,6 @@ __pycache__/
 .vscode/
 tests/
 eval/
+.github/
+mlflow.db
+mlruns/

@@ -91,3 +91,19 @@ def test_tfidf_baseline_meets_floor():
     questions = json.loads(evaluate.QUESTIONS_FILE.read_text(encoding="utf-8"))
     retriever = rag.build_retriever("tfidf", rag.load_chunks())
     assert evaluate.evaluate(retriever, questions, k=3)["hit@3"] >= 0.85
+
+
+def test_mlflow_logging_records_metrics(tmp_path):
+    mlflow = pytest.importorskip("mlflow")
+    questions = json.loads(evaluate.QUESTIONS_FILE.read_text(encoding="utf-8"))
+    chunks = rag.load_chunks()
+    result = evaluate.evaluate(rag.build_retriever("tfidf", chunks), questions, k=3)
+
+    uri = f"sqlite:///{tmp_path / 'mlflow.db'}"
+    evaluate.log_to_mlflow("tfidf", result, len(chunks), tracking_uri=uri)
+
+    mlflow.set_tracking_uri(uri)
+    runs = mlflow.search_runs(experiment_names=["novatech-rag-retrieval"])
+    assert len(runs) == 1
+    assert runs.iloc[0]["metrics.mrr"] == pytest.approx(result["mrr"])
+    assert runs.iloc[0]["params.retriever"] == "tfidf"

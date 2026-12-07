@@ -6,6 +6,7 @@ hold the answer. For each retriever we check whether that chunk comes back.
     python evaluate.py                      compare both retrievers, k=3
     python evaluate.py --retriever tfidf    one retriever
     python evaluate.py -k 5 --show-misses   list the questions that failed
+    python evaluate.py --mlflow             also log each run to MLflow (see README)
 """
 from __future__ import annotations
 
@@ -60,12 +61,31 @@ def evaluate(retriever, questions: list[dict], k: int = 3) -> dict:
     }
 
 
+def log_to_mlflow(kind: str, result: dict, n_chunks: int, tracking_uri: str = "sqlite:///mlflow.db") -> None:
+    """Record one evaluation run so runs with different settings can be compared in the MLflow UI."""
+    import mlflow
+
+    mlflow.set_tracking_uri(tracking_uri)
+    mlflow.set_experiment("novatech-rag-retrieval")
+    k = result["k"]
+    with mlflow.start_run(run_name=f"{kind}-k{k}"):
+        mlflow.log_params({"retriever": kind, "k": k, "questions": result["n"], "chunks": n_chunks})
+        mlflow.log_metrics({
+            "hit_at_1": result["hit@1"],
+            "hit_at_k": result[f"hit@{k}"],
+            "section_hit_at_k": result[f"section_hit@{k}"],
+            "mrr": result["mrr"],
+        })
+        mlflow.log_dict({"misses": result["misses"]}, "section_misses.json")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     parser.add_argument("--retriever", choices=[*RETRIEVERS, "all"], default="all")
     parser.add_argument("-k", type=int, default=3, help="number of chunks retrieved (default 3)")
     parser.add_argument("--show-misses", action="store_true", help="print questions whose section was not retrieved")
     parser.add_argument("--json", action="store_true", help="print results as JSON")
+    parser.add_argument("--mlflow", action="store_true", help="log each run to MLflow (local mlflow.db)")
     args = parser.parse_args()
 
     questions = json.loads(QUESTIONS_FILE.read_text(encoding="utf-8"))
@@ -75,6 +95,10 @@ def main() -> None:
     results = {}
     for kind in kinds:
         results[kind] = evaluate(build_retriever(kind, chunks), questions, k=args.k)
+
+    if args.mlflow:
+        for kind, r in results.items():
+            log_to_mlflow(kind, r, len(chunks))
 
     if args.json:
         print(json.dumps(results, indent=2))

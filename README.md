@@ -4,7 +4,7 @@ A chatbot that answers questions about internal company documents such as engine
 
 Built with Python, Streamlit, ChromaDB, scikit-learn and the Groq API (`openai/gpt-oss-120b`).
 
-[![CI](https://github.com/Gandhamvinaykumar/NovaTech_Rag_chatbot/actions/workflows/ci.yml/badge.svg)](https://github.com/Gandhamvinaykumar/NovaTech_Rag_chatbot/actions)
+[![CI](https://github.com/Gandhamvinaykumar/NovaTech_Rag_Chatbot/actions/workflows/ci.yml/badge.svg)](https://github.com/Gandhamvinaykumar/NovaTech_Rag_Chatbot/actions)
 
 Live demo: https://rag-chatbot-deployement-3sxo.onrender.com/ (hosted on Render's free tier, so the first load after a pause can take a minute)
 
@@ -73,8 +73,8 @@ Dockerfile
 You need Python 3.11 or newer and a free API key from [console.groq.com](https://console.groq.com).
 
 ```bash
-git clone https://github.com/Gandhamvinaykumar/NovaTech_Rag_chatbot.git
-cd NovaTech_Rag_chatbot
+git clone https://github.com/Gandhamvinaykumar/NovaTech_Rag_Chatbot.git
+cd NovaTech_Rag_Chatbot
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
